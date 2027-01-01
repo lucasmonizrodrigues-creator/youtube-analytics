@@ -1,4 +1,3 @@
-
 import streamlit as st
 import googleapiclient.discovery
 import pandas as pd
@@ -118,12 +117,14 @@ if st.session_state.analysis:
                 )
 
                 cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-
                 chart = df[df["recorded_at"] >= cutoff].copy()
 
                 if not chart.empty:
+                    first_date = df["recorded_at"].min().strftime("%d %b %Y")
+                    st.caption(f"Tracking started: {first_date}")
+
                     chart = chart.set_index("recorded_at")
-                    chart.index = chart.index.strftime("%d %b")
+                    chart.index = chart.index.strftime("%d %b %Y")
                     chart.index.name = "Date"
 
                     st.line_chart(
@@ -132,7 +133,7 @@ if st.session_state.analysis:
 
                     if len(chart) < 2:
                         st.caption(
-                            "More data will appear as new records are collected."
+                            "More points will appear as daily records are collected."
                         )
                 else:
                     st.info("No subscriber history in this time range yet.")
