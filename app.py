@@ -3,7 +3,7 @@ import streamlit as st
 import googleapiclient.discovery
 import pandas as pd
 from supabase import create_client
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 st.set_page_config(page_title="YouTube Analytics", page_icon="▶️")
 
@@ -102,45 +102,40 @@ if st.session_state.analysis:
                     df["recorded_at"], utc=True
                 )
 
-                df = df.set_index("recorded_at")
                 st.subheader("Subscriber Growth")
 
-                _, right = st.columns([3, 1])
-
-                with right:
-                    period = st.selectbox(
-                        "",
-                        ["Daily", "Weekly", "Monthly"],
-                        label_visibility="collapsed"
-                    )
-
-                settings = {
-                    "Daily": ("D", 7, "%d %b"),
-                    "Weekly": ("W", 7, "Week of %d %b"),
-                    "Monthly": ("ME", 12, "%b %Y")
-                }
-
-                frequency, limit, date_format = settings[period]
-
-                chart = (
-                    df["subscriber_count"]
-                    
-                    .resample(frequency)
-                    .last()
-                    .dropna()
-                    .tail(limit)
+                days = st.select_slider(
+                    "Time range",
+                    options=[7, 30, 90, 180, 365],
+                    value=30,
+                    format_func=lambda x: {
+                        7: "7 days",
+                        30: "30 days",
+                        90: "90 days",
+                        180: "6 months",
+                        365: "1 year"
+                    }[x]
                 )
 
-                chart.index = chart.index.strftime(date_format)
-                chart.index.name = "Date"
-                chart = chart.to_frame("Subscribers")
+                cutoff = datetime.now(timezone.utc) - timedelta(days=days)
 
-                st.line_chart(chart)
+                chart = df[df["recorded_at"] >= cutoff].copy()
 
-                if len(chart) < 2:
-                    st.caption(
-                        "More data will appear as subscriber records are collected."
+                if not chart.empty:
+                    chart = chart.set_index("recorded_at")
+                    chart.index = chart.index.strftime("%d %b")
+                    chart.index.name = "Date"
+
+                    st.line_chart(
+                        chart["subscriber_count"].rename("Subscribers")
                     )
+
+                    if len(chart) < 2:
+                        st.caption(
+                            "More data will appear as new records are collected."
+                        )
+                else:
+                    st.info("No subscriber history in this time range yet.")
 
         except Exception as e:
             st.error(f"Database error: {e}")
