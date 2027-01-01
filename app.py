@@ -28,7 +28,12 @@ if st.button("Analyse Channel"):
                 stats = data["statistics"]
 
                 st.subheader(data["snippet"]["title"])
-                st.metric("Subscribers", f'{int(stats.get("subscriberCount", 0)):,}')
+                subscribers = int(stats.get("subscriberCount", 0))
+
+
+
+st.subheader("Subscriber Count")
+st.line_chart({"Subscribers": [subscribers]})
                 st.metric("Views", f'{int(stats.get("viewCount", 0)):,}')
                 st.metric("Videos", f'{int(stats.get("videoCount", 0)):,}')
             else:
