@@ -2,7 +2,8 @@ import streamlit as st
 import googleapiclient.discovery
 
 st.set_page_config(page_title="YouTube Analytics", page_icon="▶️")
-
+if st.button("🔗 Share"):
+    st.code("https://youtube-analytics-lqr8pkogceybwqrvbasmhv.streamlit.app/")
 st.title("▶ YouTube Analytics")
 st.write("Analyse any YouTube channel.")
 
