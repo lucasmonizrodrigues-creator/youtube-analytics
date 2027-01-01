@@ -13,7 +13,6 @@ st.write("Analyse any YouTube channel.")
 if st.button("🔗 Share"):
     st.code("https://youtube-analytics-lqr8pkogceybwqrvbasmhv.streamlit.app/")
 
-# Connect to APIs
 API_KEY = st.secrets["YOUTUBE_API_KEY"]
 SUPABASE_URL = st.secrets["SUPABASE_URL"]
 SUPABASE_KEY = st.secrets["SUPABASE_KEY"]
@@ -24,7 +23,6 @@ youtube = googleapiclient.discovery.build(
 
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
-# Remember the analysed channel
 if "analysis" not in st.session_state:
     st.session_state.analysis = None
 
@@ -60,7 +58,6 @@ if st.button("Analyse Channel"):
     else:
         st.warning("Enter a channel handle.")
 
-# Display saved analysis after every rerun
 if st.session_state.analysis:
     data = st.session_state.analysis
 
@@ -74,7 +71,6 @@ if st.session_state.analysis:
         st.metric("Subscribers", f"{subscribers:,}")
 
         try:
-            # Save one subscriber record per day
             previous = supabase.table("subscriber_history") \
                 .select("recorded_at") \
                 .eq("channel_id", data["id"]) \
@@ -93,7 +89,6 @@ if st.session_state.analysis:
                     "subscriber_count": subscribers
                 }).execute()
 
-            # Load subscriber history
             history = supabase.table("subscriber_history") \
                 .select("recorded_at,subscriber_count") \
                 .eq("channel_id", data["id"]) \
@@ -115,8 +110,9 @@ if st.session_state.analysis:
 
                 with right:
                     period = st.selectbox(
-                        "View",
-                        ["Daily", "Weekly", "Monthly"]
+                        "",
+                        ["Daily", "Weekly", "Monthly"],
+                        label_visibility="collapsed"
                     )
 
                 frequencies = {
