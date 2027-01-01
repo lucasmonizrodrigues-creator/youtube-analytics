@@ -71,16 +71,16 @@ if st.session_state.analysis:
         st.metric("Subscribers", f"{subscribers:,}")
 
         try:
+            today = datetime.now(timezone.utc).date()
+
             previous = supabase.table("subscriber_history") \
                 .select("recorded_at") \
                 .eq("channel_id", data["id"]) \
                 .order("recorded_at", desc=True) \
                 .limit(1).execute()
 
-            today = datetime.now(timezone.utc).date()
-
             if not previous.data or pd.to_datetime(
-                previous.data[0]["recorded_at"]
+                previous.data[0]["recorded_at"], utc=True
             ).date() != today:
 
                 supabase.table("subscriber_history").insert({
@@ -103,10 +103,9 @@ if st.session_state.analysis:
                 )
 
                 df = df.set_index("recorded_at")
-
                 st.subheader("Subscriber Growth")
 
-                left, right = st.columns([3, 1])
+                _, right = st.columns([3, 1])
 
                 with right:
                     period = st.selectbox(
@@ -115,21 +114,32 @@ if st.session_state.analysis:
                         label_visibility="collapsed"
                     )
 
-                frequencies = {
-                    "Daily": "D",
-                    "Weekly": "W",
-                    "Monthly": "ME"
+                settings = {
+                    "Daily": ("D", 7, "%d %b"),
+                    "Weekly": ("W", 7, "Week of %d %b"),
+                    "Monthly": ("ME", 12, "%b %Y")
                 }
 
-                chart = df["subscriber_count"].resample(
-                    frequencies[period]
-                ).last().dropna().to_frame("Subscribers")
+                frequency, limit, date_format = settings[period]
+
+                chart = (
+                    df["subscriber_count"]
+                    
+                    .resample(frequency)
+                    .last()
+                    .dropna()
+                    .tail(limit)
+                )
+
+                chart.index = chart.index.strftime(date_format)
+                chart.index.name = "Date"
+                chart = chart.to_frame("Subscribers")
 
                 st.line_chart(chart)
 
                 if len(chart) < 2:
                     st.caption(
-                        "Your graph will grow as more daily records are collected."
+                        "More data will appear as subscriber records are collected."
                     )
 
         except Exception as e:
