@@ -1,4 +1,4 @@
-```python
+
 import streamlit as st
 import googleapiclient.discovery
 import pandas as pd
@@ -169,4 +169,4 @@ if st.session_state.analysis:
 
     else:
         st.info("This channel does not provide a public subscriber count.")
-```
+
