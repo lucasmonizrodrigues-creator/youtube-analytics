@@ -1,12 +1,11 @@
-
 import streamlit as st
 import googleapiclient.discovery
 import pandas as pd
+import altair as alt
 from supabase import create_client
 from datetime import datetime, timezone, timedelta
-from tubecensus import TubeCensus
 
-st.set_page_config(page_title="YouTube Analytics", page_icon="▶️")
+st.set_page_config(page_title="YouTube Analytics", page_icon="▶️", layout="wide")
 
 st.title("▶ YouTube Analytics")
 st.write("Analyse any YouTube channel.")
@@ -24,10 +23,6 @@ youtube = googleapiclient.discovery.build(
 
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
-@st.cache_resource
-def get_tubecensus():
-    return TubeCensus(data_dir="TubeCensus")
-
 if "analysis" not in st.session_state:
     st.session_state.analysis = None
 
@@ -40,7 +35,7 @@ if st.button("Analyse Channel"):
         try:
             result = youtube.channels().list(
                 part="snippet,statistics",
-                forHandle=channel.strip()
+                forHandle=channel.strip().lstrip("@")
             ).execute()
 
             if result.get("items"):
@@ -50,7 +45,6 @@ if st.button("Analyse Channel"):
                 st.session_state.analysis = {
                     "id": data["id"],
                     "name": data["snippet"]["title"],
-                    "handle": data["snippet"].get("customUrl", ""),
                     "views": int(stats.get("viewCount", 0)),
                     "videos": int(stats.get("videoCount", 0)),
                     "subscribers": int(stats["subscriberCount"])
@@ -69,12 +63,13 @@ if st.session_state.analysis:
 
     st.subheader(data["name"])
 
-    st.metric("Views", f'{data["views"]:,}')
-    st.metric("Videos", f'{data["videos"]:,}')
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric("Views", f'{data["views"]:,}')
+    col2.metric("Videos", f'{data["videos"]:,}')
 
     if data["subscribers"] is not None:
-        subscribers = data["subscribers"]
-        st.metric("Subscribers", f"{subscribers:,}")
+        col3.metric("Subscribers", f'{data["subscribers"]:,}')
 
         try:
             today = datetime.now(timezone.utc).date()
@@ -92,7 +87,7 @@ if st.session_state.analysis:
                 supabase.table("subscriber_history").insert({
                     "channel_id": data["id"],
                     "channel_name": data["name"],
-                    "subscriber_count": subscribers
+                    "subscriber_count": data["subscribers"]
                 }).execute()
 
             history = supabase.table("subscriber_history") \
@@ -103,70 +98,8 @@ if st.session_state.analysis:
 
             df = pd.DataFrame(history.data)
 
-            # Try to retrieve archived subscriber history
-            try:
-                tc = get_tubecensus()
-                archived = tc.fetch(
-                    [data["id"]],
-                    by="ids",
-                    from_ts="20050101000000",
-                    to_ts=datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
-                )
-
-                if not archived.empty and "subs" in archived.columns:
-                    st.info(
-                        "TubeCensus found archived data. "
-                        "It will be shown when available."
-                    )
-
-            except Exception:
-                pass
+            st.subheader("Subscriber Growth")
 
             if not df.empty:
                 df["recorded_at"] = pd.to_datetime(
-                    df["recorded_at"], utc=True
-                )
-
-                st.subheader("Subscriber Growth")
-
-                days = st.select_slider(
-                    "Time range",
-                    options=[7, 30, 90, 180, 365],
-                    value=30,
-                    format_func=lambda x: {
-                        7: "7 days",
-                        30: "30 days",
-                        90: "90 days",
-                        180: "6 months",
-                        365: "1 year"
-                    }[x]
-                )
-
-                cutoff = datetime.now(timezone.utc) - timedelta(days=days)
-                chart = df[df["recorded_at"] >= cutoff].copy()
-
-                if not chart.empty:
-                    first_date = df["recorded_at"].min().strftime("%d %b %Y")
-                    st.caption(f"Tracking started: {first_date}")
-
-                    chart = chart.set_index("recorded_at")
-                    chart.index = chart.index.strftime("%d %b %Y")
-                    chart.index.name = "Date"
-
-                    st.line_chart(
-                        chart["subscriber_count"].rename("Subscribers")
-                    )
-
-                    if len(chart) < 2:
-                        st.caption(
-                            "More points will appear as daily records are collected."
-                        )
-                else:
-                    st.info("No subscriber history in this time range yet.")
-
-        except Exception as e:
-            st.error(f"Database error: {e}")
-
-    else:
-        st.info("This channel does not provide a public subscriber count.")
-
+                    df["recorded_at
