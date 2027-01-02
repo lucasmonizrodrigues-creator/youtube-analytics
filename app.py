@@ -1,8 +1,10 @@
+```python
 import streamlit as st
 import googleapiclient.discovery
 import pandas as pd
 from supabase import create_client
 from datetime import datetime, timezone, timedelta
+from tubecensus import TubeCensus
 
 st.set_page_config(page_title="YouTube Analytics", page_icon="▶️")
 
@@ -21,6 +23,10 @@ youtube = googleapiclient.discovery.build(
 )
 
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+
+@st.cache_resource
+def get_tubecensus():
+    return TubeCensus(data_dir="TubeCensus")
 
 if "analysis" not in st.session_state:
     st.session_state.analysis = None
@@ -44,6 +50,7 @@ if st.button("Analyse Channel"):
                 st.session_state.analysis = {
                     "id": data["id"],
                     "name": data["snippet"]["title"],
+                    "handle": data["snippet"].get("customUrl", ""),
                     "views": int(stats.get("viewCount", 0)),
                     "videos": int(stats.get("videoCount", 0)),
                     "subscribers": int(stats["subscriberCount"])
@@ -96,6 +103,25 @@ if st.session_state.analysis:
 
             df = pd.DataFrame(history.data)
 
+            # Try to retrieve archived subscriber history
+            try:
+                tc = get_tubecensus()
+                archived = tc.fetch(
+                    [data["id"]],
+                    by="ids",
+                    from_ts="20050101000000",
+                    to_ts=datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+                )
+
+                if not archived.empty and "subs" in archived.columns:
+                    st.info(
+                        "TubeCensus found archived data. "
+                        "It will be shown when available."
+                    )
+
+            except Exception:
+                pass
+
             if not df.empty:
                 df["recorded_at"] = pd.to_datetime(
                     df["recorded_at"], utc=True
@@ -143,3 +169,4 @@ if st.session_state.analysis:
 
     else:
         st.info("This channel does not provide a public subscriber count.")
+```
