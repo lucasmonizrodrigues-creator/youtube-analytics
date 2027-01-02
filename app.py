@@ -58,6 +58,13 @@ if st.button("Analyse Channel"):
                     "subscribers": int(stats["subscriberCount"])
                     if "subscriberCount" in stats else None
                 }
+
+                # Add channel to the daily tracker
+                supabase.table("tracked_channels").upsert({
+                    "channel_id": data["id"],
+                    "channel_name": data["snippet"]["title"]
+                }).execute()
+
             else:
                 st.error("Channel not found.")
 
